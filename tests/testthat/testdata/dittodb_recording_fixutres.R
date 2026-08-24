@@ -209,7 +209,7 @@ source("tests/testthat/helper-connection.R")
 # print(result)
 #
 # stop_db_capturing()
-
+#
 # start_db_capturing()
 # con <- make_test_connection()
 #
@@ -220,7 +220,6 @@ source("tests/testthat/helper-connection.R")
 # )
 # result <- insert_new_vintage(con, df, schema = "test_platform")
 # print(result)
-#
 # stop_db_capturing()
 #
 # start_db_capturing()
