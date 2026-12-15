@@ -263,3 +263,17 @@ result <- list(
 debugonce(UMARimportR:::process_keep_vintage_table)
 x <- UMARimportR:::process_keep_vintage_table(con, "test_platform", 15, result)
 stop_db_capturing()
+
+withr::with_timezone("UTC", {
+  dittodb::start_db_capturing()
+  con <- make_test_connection_new()
+  DBI::dbBegin(con)
+  df <- data.frame(series_id = 130532, period_id = "2099-01-01",
+                   value = 1.234, published = as.POSIXct("2099-01-02", tz = "UTC"))
+  append_data_points(con, df, "platform")
+  append_data_points(con, df, "platform")
+  try(append_data_points(con, transform(df, series_id = -1L,
+                                        published = Sys.time()), "platform"))
+  DBI::dbRollback(con)
+  dittodb::stop_db_capturing()
+})

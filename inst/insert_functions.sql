@@ -206,3 +206,42 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- ============================================================================
+-- Append data point to series without creating a new vintage
+-- Appends to the series' latest vintage; creates the vintage on first use
+-- and the period if missing. For sources without revisions (keep_vintage
+-- FALSE), where each run only adds new periods.
+-- ============================================================================
+CREATE OR REPLACE FUNCTION platform.append_data_point(p_series_id BIGINT,
+                                                      p_period_id TEXT,
+                                                      p_value NUMERIC,
+                                                      p_published TIMESTAMP,
+                                                      OUT count INTEGER)
+AS $$
+DECLARE
+    v_vintage_id BIGINT;
+BEGIN
+    INSERT INTO platform.period (id, interval_id)
+    SELECT p_period_id, s.interval_id
+      FROM platform.series s
+     WHERE s.id = p_series_id
+    ON CONFLICT DO NOTHING;
+
+    SELECT id INTO v_vintage_id
+      FROM platform.vintage
+     WHERE series_id = p_series_id
+     ORDER BY published DESC
+     LIMIT 1;
+
+    IF v_vintage_id IS NULL THEN
+        INSERT INTO platform.vintage (series_id, published)
+        VALUES (p_series_id, p_published)
+        RETURNING id INTO v_vintage_id;
+    END IF;
+
+    INSERT INTO platform.data_points (vintage_id, period_id, value)
+    VALUES (v_vintage_id, p_period_id, p_value)
+    ON CONFLICT DO NOTHING;
+    GET DIAGNOSTICS count = ROW_COUNT;
+END;
+$$ LANGUAGE plpgsql;

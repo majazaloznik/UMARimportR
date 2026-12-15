@@ -18,7 +18,6 @@ Suggests:
     digest,
     UMARaccessR
 Config/testthat/edition: 3
-RoxygenNote: 7.3.2
 Imports: 
     DBI (>= 1.2.0),
     RPostgres (>= 1.4.0),
@@ -27,3 +26,4 @@ Imports:
     stringr
 Remotes: 
     majazaloznik/UMARaccessR
+Config/roxygen2/version: 8.1.0

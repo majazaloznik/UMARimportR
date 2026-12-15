@@ -590,3 +590,48 @@ insert_prepared_data_points <- function(prep_data, con, schema = "platform") {
 
   invisible(result)
 }
+
+#' Append data points to a series' latest vintage
+#'
+#' Inserts data points into the most recent vintage of each series instead of
+#' creating a new vintage. Intended for sources that only ever add new periods
+#' and never revise old ones (e.g. daily goriva.si prices), where keeping a
+#' full vintage per run would duplicate the whole history every day.
+#'
+#' For each row, the SQL function \code{append_data_point}:
+#' \itemize{
+#'   \item inserts the period into \code{period} if it does not exist yet,
+#'   using the series' own \code{interval_id};
+#'   \item creates a vintage with \code{published} if the series has none yet;
+#'   \item inserts the value into the latest vintage, skipping it if that
+#'   vintage already has a value for the period (existing values are never
+#'   overwritten).
+#' }
+#'
+#' Appended vintages keep \code{NULL} hashes, so \code{\link{vintage_cleanup}}
+#' must not be run on series maintained with this function.
+#'
+#' @param con connection to the database
+#' @param df data frame with columns \code{series_id} (integer),
+#'   \code{period_id} (character, e.g. \code{"2026-12-15"}), \code{value}
+#'   (numeric) and \code{published} (POSIXct; only used when a series has no
+#'   vintage yet)
+#' @param schema schema name, defaults to "platform"
+#'
+#' @return output of \code{sql_function_call}: one \code{count} per row,
+#'   1 if the data point was inserted, 0 if it already existed
+#' @export
+append_data_points <- function(con, df, schema = "platform") {
+  required <- c("series_id", "period_id", "value", "published")
+  missing <- setdiff(required, names(df))
+  if (length(missing) > 0) {
+    stop("append_data_points: missing columns: ",
+         paste(missing, collapse = ", "), call. = FALSE)
+  }
+  sql_function_call(con, "append_data_point",
+                    list(p_series_id = df$series_id,
+                         p_period_id = df$period_id,
+                         p_value     = df$value,
+                         p_published = df$published),
+                    schema)
+}
