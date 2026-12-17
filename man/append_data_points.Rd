@@ -17,8 +17,7 @@ vintage yet)}
 \item{schema}{schema name, defaults to "platform"}
 }
 \value{
-output of \code{sql_function_call}: one \code{count} per row,
-  1 if the data point was inserted, 0 if it already existed
+data frame with one row, count = number of data points inserted
 }
 \description{
 Inserts data points into the most recent vintage of each series instead of

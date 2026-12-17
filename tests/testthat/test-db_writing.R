@@ -283,3 +283,23 @@ test_that("append_data_points checks required columns", {
   df <- data.frame(series_id = 1L, period_id = "2026-12-15", value = 1.5)
   expect_error(append_data_points(NULL, df), "missing columns: published")
 })
+
+
+test_that("append_data_points runs set-based inserts and returns the count", {
+  df <- data.frame(series_id = 1L, period_id = "2099-01-01", value = 1.234,
+                   published = as.POSIXct("2099-01-02", tz = "UTC"))
+  executed <- character()
+  mockery::stub(append_data_points, "DBI::dbQuoteIdentifier", function(con, x) x)
+  mockery::stub(append_data_points, "DBI::dbWriteTable", TRUE)
+  mockery::stub(append_data_points, "DBI::dbExecute", function(con, sql) {
+    executed <<- c(executed, sql)
+    1
+  })
+  res <- append_data_points(NULL, df, "test_platform")
+  expect_equal(res, data.frame(count = 1))
+  expect_length(executed, 4)
+  expect_match(executed[1], "INSERT INTO test_platform.period")
+  expect_match(executed[2], "INSERT INTO test_platform.vintage")
+  expect_match(executed[3], "INSERT INTO test_platform.data_points")
+  expect_match(executed[4], "DROP TABLE IF EXISTS tmp_append")
+})
