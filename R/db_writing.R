@@ -628,10 +628,31 @@ append_data_points <- function(con, df, schema = "platform") {
     stop("append_data_points: missing columns: ",
          paste(missing, collapse = ", "), call. = FALSE)
   }
-  sql_function_call(con, "append_data_point",
-                    list(p_series_id = df$series_id,
-                         p_period_id = df$period_id,
-                         p_value     = df$value,
-                         p_published = df$published),
-                    schema)
+  s <- DBI::dbQuoteIdentifier(con, schema)
+  DBI::dbWriteTable(con, "tmp_append", df[required], temporary = TRUE, overwrite = TRUE)
+  on.exit(DBI::dbExecute(con, "DROP TABLE IF EXISTS tmp_append"), add = TRUE)
+
+  DBI::dbExecute(con, sprintf(
+    "INSERT INTO %1$s.period (id, interval_id)
+     SELECT DISTINCT t.period_id, s.interval_id
+       FROM tmp_append t JOIN %1$s.series s ON s.id = t.series_id
+     ON CONFLICT DO NOTHING", s))
+
+  DBI::dbExecute(con, sprintf(
+    "INSERT INTO %1$s.vintage (series_id, published)
+     SELECT DISTINCT ON (t.series_id) t.series_id, t.published
+       FROM tmp_append t
+      WHERE NOT EXISTS (SELECT 1 FROM %1$s.vintage v WHERE v.series_id = t.series_id)
+      ORDER BY t.series_id", s))
+
+  n <- DBI::dbExecute(con, sprintf(
+    "INSERT INTO %1$s.data_points (vintage_id, period_id, value)
+     SELECT lv.id, t.period_id, t.value
+       FROM tmp_append t
+       JOIN LATERAL (SELECT v.id FROM %1$s.vintage v
+                      WHERE v.series_id = t.series_id
+                      ORDER BY v.published DESC LIMIT 1) lv ON TRUE
+     ON CONFLICT DO NOTHING", s))
+
+  data.frame(count = n)
 }
