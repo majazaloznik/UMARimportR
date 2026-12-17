@@ -618,8 +618,7 @@ insert_prepared_data_points <- function(prep_data, con, schema = "platform") {
 #'   vintage yet)
 #' @param schema schema name, defaults to "platform"
 #'
-#' @return output of \code{sql_function_call}: one \code{count} per row,
-#'   1 if the data point was inserted, 0 if it already existed
+#' @return data frame with one row, count = number of data points inserted
 #' @export
 append_data_points <- function(con, df, schema = "platform") {
   required <- c("series_id", "period_id", "value", "published")

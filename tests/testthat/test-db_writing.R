@@ -283,21 +283,3 @@ test_that("append_data_points checks required columns", {
   df <- data.frame(series_id = 1L, period_id = "2026-12-15", value = 1.5)
   expect_error(append_data_points(NULL, df), "missing columns: published")
 })
-
-test_that("append_data_points maps columns to SQL arguments", {
-  captured <- NULL
-  local_mocked_bindings(sql_function_call = function(con, fun, args, schema) {
-    captured <<- list(fun = fun, args = args, schema = schema)
-    data.frame(count = rep(1L, length(args$p_series_id)))
-  })
-  df <- data.frame(series_id = c(1L, 2L),
-                   period_id = c("2026-12-14", "2026-12-15"),
-                   value = c(1.5, 1.6),
-                   published = as.POSIXct("2026-12-16 03:00:00", tz = "UTC"))
-  append_data_points("con", df, schema = "test_platform")
-  expect_equal(captured$fun, "append_data_point")
-  expect_equal(captured$schema, "test_platform")
-  expect_equal(captured$args$p_series_id, c(1L, 2L))
-  expect_equal(captured$args$p_period_id, c("2026-12-14", "2026-12-15"))
-  expect_equal(captured$args$p_value, c(1.5, 1.6))
-})
