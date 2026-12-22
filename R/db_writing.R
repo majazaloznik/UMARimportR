@@ -629,6 +629,7 @@ append_data_points <- function(con, df, schema = "platform") {
   }
   s <- DBI::dbQuoteIdentifier(con, schema)
   DBI::dbWriteTable(con, "tmp_append", df[required], temporary = TRUE, overwrite = TRUE)
+  DBI::dbExecute(con, "ANALYZE tmp_append")
   on.exit(DBI::dbExecute(con, "DROP TABLE IF EXISTS tmp_append"), add = TRUE)
 
   DBI::dbExecute(con, sprintf(
@@ -645,12 +646,15 @@ append_data_points <- function(con, df, schema = "platform") {
       ORDER BY t.series_id", s))
 
   n <- DBI::dbExecute(con, sprintf(
-    "INSERT INTO %1$s.data_points (vintage_id, period_id, value)
+    "WITH lv AS (
+       SELECT DISTINCT ON (v.series_id) v.series_id, v.id
+         FROM %1$s.vintage v
+        WHERE v.series_id IN (SELECT DISTINCT series_id FROM tmp_append)
+        ORDER BY v.series_id, v.published DESC)
+     INSERT INTO %1$s.data_points (vintage_id, period_id, value)
      SELECT lv.id, t.period_id, t.value
        FROM tmp_append t
-       JOIN LATERAL (SELECT v.id FROM %1$s.vintage v
-                      WHERE v.series_id = t.series_id
-                      ORDER BY v.published DESC LIMIT 1) lv ON TRUE
+       JOIN lv ON lv.series_id = t.series_id
      ON CONFLICT DO NOTHING", s))
 
   data.frame(count = n)
