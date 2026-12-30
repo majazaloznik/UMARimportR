@@ -253,38 +253,9 @@ ALTER TABLE platform.table_dimensions ALTER COLUMN table_id TYPE BIGINT;
 -- Also update the index that uses this column
 DROP INDEX IF EXISTS platform.ind_vintage_id_period_id;
 CREATE INDEX ind_vintage_id_period_id ON platform.data_points(vintage_id, period_id);
-CREATE MATERIALIZED VIEW "views".latest_data_points
-TABLESPACE pg_default
-AS WITH latest_vintages AS (
-         SELECT DISTINCT ON (vintage.series_id) vintage.id AS vintage_id,
-            vintage.series_id
-           FROM platform.vintage
-          ORDER BY vintage.series_id, vintage.published DESC
-        )
- SELECT s.code AS series_code,
-    t.code AS table_code,
-    s.name_long,
-    dp.period_id,
-    dp.value
-   FROM platform.data_points dp
-     JOIN latest_vintages lv ON dp.vintage_id = lv.vintage_id
-     JOIN platform.series s ON lv.series_id = s.id
-     JOIN platform."table" t ON s.table_id = t.id
-  ORDER BY s.code, dp.period_id
-WITH DATA;
-
--- View indexes:
-CREATE INDEX idx_latest_data_points_period ON views.latest_data_points USING btree (period_id);
-CREATE INDEX idx_latest_data_points_series ON views.latest_data_points USING btree (series_code);
-CREATE INDEX idx_latest_data_points_table ON views.latest_data_points USING btree (table_code);
-
-CREATE OR REPLACE VIEW "views".latest_data_points_view
-AS SELECT latest_data_points.series_code,
-    latest_data_points.table_code,
-    latest_data_points.name_long,
-    latest_data_points.period_id,
-    latest_data_points.value
-   FROM views.latest_data_points;
+-- Views (schema "views") are defined in views.sql, which is the single source
+-- for them: run it after this file. The latest_data_points views were split
+-- into a main and a daily materialized view on 2026-12-30.
 
 
 GRANT ALL ON ALL TABLES IN SCHEMA platform TO maintainer;
