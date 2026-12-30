@@ -218,6 +218,17 @@ INSERT INTO platform."unit"(
   name)
 VALUES ('1000');
 
+-- "views"."JF_konto_lookup" definition
+
+-- Drop table
+
+-- DROP TABLE "views"."JF_konto_lookup";
+
+CREATE TABLE "views"."JF_konto_lookup" (
+	konto text NULL,
+	description text NULL,
+	group_code text NULL
+);
 
 ALTER TABLE platform."series"
 ADD COLUMN "live" boolean DEFAULT true NOT NULL;
