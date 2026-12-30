@@ -1,3 +1,6 @@
+-- "platform".schema
+CREATE SCHEMA IF NOT EXISTS platform;
+
 drop table if exists platform.source cascade;
 CREATE TABLE platform.source
 (
@@ -218,7 +221,12 @@ INSERT INTO platform."unit"(
   name)
 VALUES ('1000');
 
+-- "views".schema
+
+CREATE SCHEMA IF NOT EXISTS views;
+
 -- "views"."JF_konto_lookup" definition
+-- filled by MFfetchR::update_JF_lookup_table_on_db()
 
 -- Drop table
 
