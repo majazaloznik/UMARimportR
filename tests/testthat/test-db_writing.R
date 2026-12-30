@@ -304,3 +304,73 @@ test_that("append_data_points runs set-based inserts and returns the count", {
   expect_match(executed[4], "INSERT INTO test_platform.data_points")
   expect_match(executed[5], "DROP TABLE IF EXISTS tmp_append")
 })
+
+# Runs refresh_latest_views() with DBI::dbExecute mocked and returns the
+# statements it would have sent, in order.
+capture_refresh <- function(...) {
+  sent <- character()
+  testthat::local_mocked_bindings(
+    dbExecute = function(conn, statement, ...) {
+      sent <<- c(sent, as.character(statement))
+      0L
+    },
+    .package = "DBI"
+  )
+  refresh_latest_views(DBI::ANSI(), ...)
+  sent
+}
+
+test_that("default refreshes only the main view, not concurrently", {
+  testthat::expect_identical(
+    capture_refresh(),
+    'REFRESH MATERIALIZED VIEW "views".mat_latest_data_points'
+  )
+})
+
+test_that("daily only refreshes the daily view concurrently", {
+  testthat::expect_identical(
+    capture_refresh(main = FALSE, daily = TRUE),
+    'REFRESH MATERIALIZED VIEW CONCURRENTLY "views".mat_latest_data_points_daily'
+  )
+})
+
+test_that("both refreshes main first, then daily", {
+  testthat::expect_identical(
+    capture_refresh(main = TRUE, daily = TRUE),
+    c('REFRESH MATERIALIZED VIEW "views".mat_latest_data_points',
+      'REFRESH MATERIALIZED VIEW CONCURRENTLY "views".mat_latest_data_points_daily')
+  )
+})
+
+test_that("schema argument is used and quoted", {
+  testthat::expect_identical(
+    capture_refresh(schema = "test"),
+    'REFRESH MATERIALIZED VIEW "test".mat_latest_data_points'
+  )
+  testthat::expect_identical(
+    capture_refresh(schema = 'x"; DROP TABLE y; --'),
+    'REFRESH MATERIALIZED VIEW "x""; DROP TABLE y; --".mat_latest_data_points'
+  )
+})
+
+test_that("invalid arguments fail before anything is sent", {
+  sent <- character()
+  testthat::local_mocked_bindings(
+    dbExecute = function(conn, statement, ...) {
+      sent <<- c(sent, as.character(statement))
+      0L
+    },
+    .package = "DBI"
+  )
+  testthat::expect_error(refresh_latest_views(DBI::ANSI(), main = FALSE, daily = FALSE))
+  testthat::expect_error(refresh_latest_views(DBI::ANSI(), main = NA))
+  testthat::expect_error(refresh_latest_views(DBI::ANSI(), daily = "yes"))
+  testthat::expect_error(refresh_latest_views(DBI::ANSI(), main = c(TRUE, TRUE)))
+  testthat::expect_length(sent, 0L)
+})
+
+test_that("returns NULL invisibly", {
+  testthat::local_mocked_bindings(dbExecute = function(...) 0L, .package = "DBI")
+  testthat::expect_invisible(out <- refresh_latest_views(DBI::ANSI()))
+  testthat::expect_null(out)
+})
