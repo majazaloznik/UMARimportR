@@ -1,11 +1,14 @@
 Package: UMARimportR
 Type: Package
-Title: What the Package Does (Title Case)
-Version: 0.1.0
-Author: Who wrote it
-Maintainer: The package maintainer <yourself@somewhere.net>
-Description: More about what it does (maybe more than one line)
-    Use four spaces when indenting paragraphs within the Description.
+Title: Internal UMAR package for writing to the platform database
+Version: 0.1.1
+Authors@R: person(
+    "Maja", "Zaloznik",
+    role = c("aut", "cre"),
+    email = "maja.zaloznik@gmail.com",
+    comment = NULL
+  )
+Description: Internal UMAR package for writing to the platform database
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true

@@ -659,3 +659,57 @@ append_data_points <- function(con, df, schema = "platform") {
 
   data.frame(count = n)
 }
+
+
+#' Refresh the latest-data-points materialized views
+#'
+#' Refreshes `mat_latest_data_points` (all non-daily series) and/or
+#' `mat_latest_data_points_daily` (series with `interval_id = 'D'`). Call it
+#' at the end of a runner, only if the run inserted new data, and refresh only
+#' the view(s) that match the intervals the runner imports.
+#'
+#' The daily view is refreshed with `CONCURRENTLY`, so readers (e.g. Power
+#' Query users) are not blocked while it rebuilds. This relies on the unique
+#' index on `(series_code, period_id)`. The main view is refreshed normally,
+#' which blocks reads until the refresh finishes.
+#'
+#' Refreshing the main view does **not** refresh the materialized views built
+#' on top of it (`mat_annual_yoy`, `mat_quarterly_yoy`, `mat_kumulative`).
+#'
+#' The connecting role must own the views (PostgreSQL requires ownership to
+#' refresh a materialized view).
+#'
+#' @param con A DBI connection to the platform database.
+#' @param main Logical. Refresh `mat_latest_data_points`? Default `TRUE`.
+#' @param daily Logical. Refresh `mat_latest_data_points_daily`? Default
+#'   `FALSE`.
+#' @param schema Schema holding the views. Default `"views"`.
+#'
+#' @return `NULL`, invisibly. Called for its side effect. Errors from the
+#'   database are not caught.
+#'
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' # monthly/quarterly/annual sources (SURS, BS, Eurostat, ...)
+#' refresh_latest_views(con)
+#'
+#' # daily-only sources (ICE, GORIVA)
+#' refresh_latest_views(con, main = FALSE, daily = TRUE)
+#'
+#' # mixed sources (Bloomberg yields: daily + monthly averages)
+#' refresh_latest_views(con, main = TRUE, daily = TRUE)
+#' }
+refresh_latest_views <- function(con, main = TRUE, daily = FALSE, schema = "views") {
+  stopifnot(is.logical(main), length(main) == 1L, !is.na(main),
+            is.logical(daily), length(daily) == 1L, !is.na(daily),
+            main || daily)
+  if (main)
+    DBI::dbExecute(con, sprintf("REFRESH MATERIALIZED VIEW %s.mat_latest_data_points",
+                                DBI::dbQuoteIdentifier(con, schema)))
+  if (daily)
+    DBI::dbExecute(con, sprintf("REFRESH MATERIALIZED VIEW CONCURRENTLY %s.mat_latest_data_points_daily",
+                                DBI::dbQuoteIdentifier(con, schema)))
+  invisible(NULL)
+}
